@@ -24,23 +24,25 @@ python3 -m pip install --user .
 codex-opik-exporter install
 ```
 
-Edit `~/.config/codex-opik-exporter/config.toml`, adding a rotated Opik API key and your Comet workspace. The installer creates it with mode `0600` and adds this callback to `~/.codex/config.toml` if no callback is already configured:
+Edit `~/.config/codex-opik-exporter/config.toml`, adding a rotated Opik API key and your Comet workspace. The installer creates it with mode `0600`, removes its retired `notify` callback, and adds this global Stop hook to `~/.codex/hooks.json`:
 
-```toml
-notify = ["codex-opik-exporter", "handle-notification"]
+```json
+{
+  "hooks": {
+    "Stop": [{
+      "hooks": [{
+        "type": "command",
+        "command": "\"/absolute/path/to/codex-opik-exporter\" handle-stop-hook",
+        "timeout": 30
+      }]
+    }]
+  }
+}
 ```
 
-Restart Codex, then complete a new turn. The exporter writes to the configured `Codex Conversations` project.
+Restart Codex, run `/hooks`, and review/trust the new global command hook. Then complete a new interactive turn. The exporter writes to the configured `Codex Conversations` project automatically.
 
-If another `notify` command is already configured, the installer leaves it untouched. Invoke `codex-opik-exporter handle-notification "$1"` from that existing notifier wrapper.
-
-For headless runs, use the wrapper because this Codex CLI version does not emit `notify` callbacks from `codex exec`:
-
-```bash
-codex-opik-exporter exec -C /path/to/project -s read-only "Explain this repository"
-```
-
-It runs `codex exec`, discovers the newly written session transcript, and exports its completed turn before returning.
+The Stop hook receives Codex’s native `session_id`, `turn_id`, `transcript_path`, and final assistant message via standard input. It exports only that turn, so another completed turn in the same transcript cannot be selected accidentally. The hook writes `{}` on standard output as required by the Stop-hook protocol.
 
 ## Check the setup
 
@@ -53,6 +55,6 @@ python3 -m unittest discover -s tests -v
 
 ## How it works
 
-Codex calls `notify` on `agent-turn-complete` with a thread ID, turn ID, input messages, and final assistant message. The exporter locates the local session JSONL, reads the matching turn, then sends a trace and tool spans through Opik’s REST API. IDs are deterministic, so retrying a callback does not create duplicate traces.
+Codex runs the Stop command hook after a turn completes. The exporter reads the hook JSON from standard input, parses the exact turn from the provided session JSONL, then sends a trace and tool spans through Opik’s REST API. IDs are deterministic, so retrying a hook does not create duplicate traces.
 
 No historical sessions are imported. This limits accidental upload of pre-existing conversation data.
