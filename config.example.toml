@@ -1,0 +1,10 @@
+# Copy to ~/.config/codex-opik-exporter/config.toml and chmod 600 it.
+endpoint = "https://www.comet.com/opik/api"
+api_key = "replace-with-your-rotated-Opik-api-key"
+workspace = "your-comet-workspace"
+project_name = "Codex Conversations"
+environment = "local"
+
+# Optional. Defaults are shown here.
+# codex_home = "~/.codex"
+# state_path = "~/.local/state/codex-opik-exporter/exported.json"
